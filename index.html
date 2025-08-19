@@ -69,8 +69,7 @@
 
   <textarea id="input"></textarea><br>
   <button onclick="agregarFila()">Agregar a tabla</button>
-  <button onclick="convertir()">Convertir a JSON</button>
-  <button onclick="copiarResultado()">Copiar JSON</button>
+
 
   <table id="tabla">
     <thead>
@@ -90,8 +89,13 @@
     <tbody></tbody>
   </table>
 
+  <button onclick="convertir()">Convertir a JSON</button>
+
+
   <h3>Resultado:</h3>
   <pre id="output"></pre>
+
+  <button onclick="copiarResultado()">Copiar JSON</button>
 
 <script>
   // ===== FUNCIONES BASE =====

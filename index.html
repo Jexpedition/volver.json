@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Conversor tipo Excel → JSON</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f8f9fa;
+      padding: 20px;
+    }
+    textarea {
+      width: 100%;
+      height: 80px;
+      margin-bottom: 15px;
+      padding: 10px;
+      font-size: 14px;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      margin-bottom: 20px;
+    }
+    th, td {
+      border: 1px solid #ddd;
+      padding: 8px;
+      min-width: 120px;
+    }
+    th {
+      background: #007bff;
+      color: white;
+      text-align: center;
+    }
+    td {
+      background: #fff;
+    }
+    button {
+      background: #28a745;
+      color: white;
+      border: none;
+      padding: 6px 12px;
+      font-size: 14px;
+      border-radius: 4px;
+      cursor: pointer;
+      margin-right: 5px;
+    }
+    button:hover {
+      opacity: 0.9;
+    }
+    .btn-edit {
+      background: #ffc107;
+      color: #000;
+    }
+    .btn-delete {
+      background: #dc3545;
+    }
+    pre {
+      background: #272822;
+      color: #f8f8f2;
+      padding: 15px;
+      border-radius: 8px;
+      overflow-x: auto;
+    }
+  </style>
+</head>
+<body>
+  <h2>Conversor con Tabla tipo Excel</h2>
+  <p>Pega aquí tu fila de Excel (separada por tabulaciones):</p>
+
+  <textarea id="input"></textarea><br>
+  <button onclick="agregarFila()">Agregar a tabla</button>
+  <button onclick="convertir()">Convertir a JSON</button>
+  <button onclick="copiarResultado()">Copiar JSON</button>
+
+  <table id="tabla">
+    <thead>
+      <tr>
+        <th>Ciudad</th>
+        <th>Nombre</th>
+        <th>Nombre EN</th>
+        <th>Tipo</th>
+        <th>Precio</th>
+        <th>Descripción</th>
+        <th>Incluye</th>
+        <th>Destacados</th>
+        <th>Restringidos</th>
+        <th>Acciones</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <h3>Resultado:</h3>
+  <pre id="output"></pre>
+
+<script>
+  // ===== FUNCIONES BASE =====
+  function guardarEnLocalStorage() {
+    let filas = document.querySelectorAll("#tabla tbody tr");
+    let datos = [];
+    filas.forEach(fila => {
+      let celdas = fila.querySelectorAll("td");
+      let filaData = [];
+      for (let i = 0; i < celdas.length - 1; i++) {
+        filaData.push(celdas[i].innerText.trim());
+      }
+      datos.push(filaData);
+    });
+    localStorage.setItem("tablaDatos", JSON.stringify(datos));
+  }
+
+  function cargarDesdeLocalStorage() {
+    let datos = localStorage.getItem("tablaDatos");
+    if (datos) {
+      JSON.parse(datos).forEach(fila => {
+        insertarFila(fila);
+      });
+    }
+  }
+
+  // ===== TABLA =====
+  function insertarFila(partes) {
+    let tbody = document.querySelector("#tabla tbody");
+    let tr = document.createElement("tr");
+
+    for (let i = 0; i < 9; i++) {
+      let td = document.createElement("td");
+      td.textContent = partes[i] ? partes[i].trim() : "";
+      tr.appendChild(td);
+    }
+
+    let tdAcciones = document.createElement("td");
+    tdAcciones.innerHTML = `
+      <button class="btn-edit" onclick="editarFila(this)">✏️ Editar</button>
+      <button class="btn-delete" onclick="eliminarFila(this)">🗑️ Eliminar</button>
+    `;
+    tr.appendChild(tdAcciones);
+
+    tbody.appendChild(tr);
+  }
+
+  function agregarFila() {
+    let texto = document.getElementById("input").value.trim();
+    if (!texto) {
+      alert("Por favor, pega una fila de Excel.");
+      return;
+    }
+
+    let partes = texto.split(/\t/);
+    insertarFila(partes);
+
+    document.getElementById("input").value = "";
+    guardarEnLocalStorage();
+  }
+
+  function editarFila(btn) {
+    let tr = btn.closest("tr");
+    let celdas = tr.querySelectorAll("td");
+    let editando = btn.getAttribute("data-editando");
+
+    if (!editando) {
+      for (let i = 0; i < celdas.length - 1; i++) {
+        let valor = celdas[i].innerText;
+        celdas[i].innerHTML = `<input type="text" value="${valor}" style="width:100%">`;
+      }
+      btn.textContent = "💾 Guardar";
+      btn.setAttribute("data-editando", "true");
+    } else {
+      for (let i = 0; i < celdas.length - 1; i++) {
+        let input = celdas[i].querySelector("input");
+        if (input) {
+          celdas[i].textContent = input.value.trim();
+        }
+      }
+      btn.textContent = "✏️ Editar";
+      btn.removeAttribute("data-editando");
+      guardarEnLocalStorage();
+    }
+  }
+
+  function eliminarFila(btn) {
+    let tr = btn.closest("tr");
+    tr.remove();
+    guardarEnLocalStorage();
+  }
+
+  // ===== JSON =====
+  function formatearLista(texto) {
+    return texto
+      .split(",")
+      .map(item => {
+        let limpio = item.trim();
+        return limpio.charAt(0).toUpperCase() + limpio.slice(1).toLowerCase();
+      })
+      .join(", ");
+  }
+
+  function objetoAString(obj) {
+    let lineas = [];
+    for (let clave in obj) {
+      let valor = obj[clave];
+      if (typeof valor === "string") {
+        lineas.push(`  ${clave}: "${valor}",`);
+      } else {
+        lineas.push(`  ${clave}: ${valor},`);
+      }
+    }
+    return `{\n${lineas.join("\n")}\n},`;
+  }
+
+  function convertir() {
+    let filas = document.querySelectorAll("#tabla tbody tr");
+    let productos = [];
+
+    filas.forEach(fila => {
+      let celdas = fila.querySelectorAll("td");
+      let producto = {
+        ciudad: celdas[0].innerText.trim(),
+        nombre: celdas[1].innerText.trim(),
+        nombreEN: celdas[2].innerText.trim(),
+        tipo: celdas[3].innerText.trim(),
+        carpetaImagenes: "img/AVENTURAS/COLOCA CARPETA",
+        totalImagenes: 6,
+        precioCOP: parseInt(celdas[4].innerText.trim()),
+        descripcion: celdas[5].innerText.trim(),
+        incluye: formatearLista(celdas[6].innerText.trim()),
+        destacados: formatearLista(celdas[7].innerText.trim()),
+        restringidos: formatearLista(celdas[8].innerText.trim()),
+        whatsapp: "+57 3239717041"
+      };
+      productos.push(producto);
+    });
+
+    let salida = productos.map(obj => objetoAString(obj)).join("\n\n");
+    document.getElementById("output").textContent = salida;
+  }
+
+  function copiarResultado() {
+    let contenido = document.getElementById("output").textContent;
+    if (!contenido) {
+      alert("No hay nada para copiar.");
+      return;
+    }
+    navigator.clipboard.writeText(contenido).then(() => {
+      alert("JSON copiado al portapapeles ✅");
+    });
+  }
+
+  // ===== AL CARGAR LA PÁGINA =====
+  window.onload = cargarDesdeLocalStorage;
+</script>
+
+</body>
+</html>
